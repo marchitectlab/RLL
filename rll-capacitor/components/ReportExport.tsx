@@ -277,15 +277,14 @@ export const ReportExport: React.FC<ReportExportProps> = ({ player, completedQue
 
         if (isNative) {
             try {
-                const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+                const { Filesystem, Directory } = await import('@capacitor/filesystem');
                 const { Share } = await import('@capacitor/share');
-                // Strip the data URL prefix to get raw base64
+                // Strip data URL prefix — write raw base64 WITHOUT encoding param (binary file)
                 const base64Data = dataURL.split(',')[1];
                 await Filesystem.writeFile({
                     path: fileName,
                     data: base64Data,
                     directory: Directory.Cache,
-                    encoding: Encoding.UTF8,
                 });
                 const fileUri = await Filesystem.getUri({
                     directory: Directory.Cache,
