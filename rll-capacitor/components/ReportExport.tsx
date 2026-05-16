@@ -272,10 +272,40 @@ export const ReportExport: React.FC<ReportExportProps> = ({ player, completedQue
         ctx.fillText('R.L.L SYSTEM REPORT', baseWidth / 2, baseHeight - 60);
 
         const dataURL = canvas.toDataURL('image/png');
-        const link = document.createElement('a');
-        link.download = `Report_${reportType}_${selectedDate}.png`;
-        link.href = dataURL;
-        link.click();
+        const fileName = `Report_${reportType}_${selectedDate}.png`;
+        const isNative = (window as any).Capacitor?.isNativePlatform();
+
+        if (isNative) {
+            try {
+                const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+                const { Share } = await import('@capacitor/share');
+                // Strip the data URL prefix to get raw base64
+                const base64Data = dataURL.split(',')[1];
+                await Filesystem.writeFile({
+                    path: fileName,
+                    data: base64Data,
+                    directory: Directory.Cache,
+                    encoding: Encoding.UTF8,
+                });
+                const fileUri = await Filesystem.getUri({
+                    directory: Directory.Cache,
+                    path: fileName,
+                });
+                await Share.share({
+                    title: 'R.L.L System Report',
+                    text: 'Your R.L.L progress report',
+                    url: fileUri.uri,
+                    dialogTitle: 'Save your Report',
+                });
+            } catch (e) {
+                console.error('Error exporting report on Android', e);
+            }
+        } else {
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = dataURL;
+            link.click();
+        }
         setIsGenerating(false);
     };
 

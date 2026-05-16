@@ -933,15 +933,46 @@ export const usePlayerData = () => {
         setTimeout(() => processingQuests.current.delete(id), 500);
     }, [state.quests, addNotification, gainXp]);
 
-    const exportState = useCallback(() => {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
-        const downloadAnchorNode = document.createElement('a');
-        downloadAnchorNode.setAttribute("href", dataStr);
-        downloadAnchorNode.setAttribute("download", `rll_backup_${new Date().toISOString().split('T')[0]}.json`);
-        document.body.appendChild(downloadAnchorNode);
-        downloadAnchorNode.click();
-        downloadAnchorNode.remove();
-        addNotification('SYSTEM BACKUP', 'State exported successfully.', 'info');
+    const exportState = useCallback(async () => {
+        const fileName = `rll_backup_${new Date().toISOString().split('T')[0]}.json`;
+        const fileContent = JSON.stringify(state, null, 2);
+        const isNative = (window as any).Capacitor?.isNativePlatform();
+
+        if (isNative) {
+            try {
+                const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+                const { Share } = await import('@capacitor/share');
+                await Filesystem.writeFile({
+                    path: fileName,
+                    data: fileContent,
+                    directory: Directory.Cache,
+                    encoding: Encoding.UTF8,
+                });
+                const fileUri = await Filesystem.getUri({
+                    directory: Directory.Cache,
+                    path: fileName,
+                });
+                await Share.share({
+                    title: 'Export Player Data',
+                    text: 'Backup of your Leveling Progress',
+                    url: fileUri.uri,
+                    dialogTitle: 'Save your JSON file',
+                });
+                addNotification('SYSTEM BACKUP', 'State exported successfully.', 'info');
+            } catch (e) {
+                console.error('Error exporting on Android', e);
+                addNotification('EXPORT FAILED', 'Could not export data.', 'danger');
+            }
+        } else {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(fileContent);
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", fileName);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            addNotification('SYSTEM BACKUP', 'State exported successfully.', 'info');
+        }
     }, [state, addNotification]);
 
     const importState = useCallback((json: string) => {
